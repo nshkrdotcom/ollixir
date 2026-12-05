@@ -287,4 +287,4 @@ Ollixir.Image.base64?("/path/to/file")    # => false
 
 Native generation accepts images as inputs on compatible models. The
 `width`, `height`, and `steps` fields from the older Python image-generation
-contract are outside Ollixir's native generate schema for Ollama v0.40.18.
+contract are outside Ollixir's native generate schema for Ollama v0.40.21.

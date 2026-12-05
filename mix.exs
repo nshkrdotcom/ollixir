@@ -7,7 +7,7 @@ defmodule Ollixir.MixProject do
       name: "Ollixir",
       description: "Ollixir is a complete Elixir client library for the Ollama API.",
       source_url: "https://github.com/nshkrdotcom/ollixir",
-      version: "0.2.0",
+      version: "0.2.1",
       elixir: "~> 1.15",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,

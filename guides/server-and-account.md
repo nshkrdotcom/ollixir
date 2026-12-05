@@ -1,11 +1,14 @@
 # Server and Account
 
-Ollixir 0.2.0 targets Ollama v0.40.18. The following functions address the
+Ollixir 0.2.1 targets Ollama v0.40.21. The following functions address the
 configured Ollama server, not a separate hosted service. They preserve the
 client's Req configuration, authentication and reverse-proxy prefix.
 
 | Function | Method and route | Successful value |
 | --- | --- | --- |
+| `base_url/1` | Client inspection | Normalized base URL string or `nil` |
+| `local?/1` | Client / URL inspection | `true` for loopback (`localhost`, `127.0.0.0/8`, `::1`), else `false` |
+| `locality/1` | Client / URL inspection | `:local` or `:remote` |
 | `heartbeat/1` | `HEAD /` | `true` |
 | `version/1,2` | `GET /api/version` | Version map or struct |
 | `status/1,2` | `GET /api/status` | Cloud status map or struct |
@@ -49,7 +52,7 @@ and `Ollixir.web_fetch/2` hosted API methods:
 The server may require sign-in or disable cloud access; handle errors and do
 not assume availability. See [Cloud API](cloud-api.md) for hosted calls.
 
-For model creation on Ollama v0.40.18, use `from` or uploaded blobs referenced
+For model creation on Ollama v0.40.21, use `from` or uploaded blobs referenced
 by digest in `files` and `draft_files`. The SDK retains the older `modelfile`
 and `adapters` fields for existing callers targeting older servers. Check the
 target server's creation contract when migrating those requests.

@@ -37,7 +37,7 @@ Ollixir requires Elixir 1.15 or newer.
 ```elixir
 # mix.exs
 def deps do
-  [{:ollixir, "~> 0.2.0"}]
+  [{:ollixir, "~> 0.2.1"}]
 end
 ```
 
@@ -95,7 +95,7 @@ IO.puts(response.message.content)
 
 ## Compatibility target
 
-Ollixir 0.2.0 targets Ollama v0.40.18. The actual available models, modalities,
+Ollixir 0.2.1 targets Ollama v0.40.21. The actual available models, modalities,
 account operations and experimental routes depend on the configured server.
 Use `Ollixir.version(client)` to inspect the server version and
 `Ollixir.heartbeat(client)` to check connectivity. For provider-compatible

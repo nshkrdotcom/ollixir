@@ -10,8 +10,8 @@
 
 [Ollama](https://ollama.com) runs large language models locally or on your infrastructure.
 Ollixir provides an Elixir client for native Ollama operations and Ollama's
-OpenAI- and Anthropic-compatible HTTP routes. Version 0.2.0 targets Ollama
-v0.40.18. Supported features vary by server and model. The compatibility routes
+OpenAI- and Anthropic-compatible HTTP routes. Version 0.2.1 targets Ollama
+v0.40.21. Supported features vary by server and model. The compatibility routes
 cover the provider API subset implemented by Ollama.
 
 ## Features
@@ -22,7 +22,7 @@ cover the provider API subset implemented by Ollama.
 - Structured outputs (JSON or JSON Schema)
 - Multimodal image support and text/image/audio embedding inputs
 - System One decision-model questions and typed responses
-- Server status, version, account and experimental server operations
+- Server status, version, account, endpoint locality inspection, and experimental server operations
 - OpenAI-compatible chat, completions, embeddings, models, Responses, audio
 - Anthropic-compatible messages and SSE streaming
 - Typed responses (`response_format: :struct`) and typed options (`Ollixir.Options`)
@@ -60,10 +60,20 @@ Requires Elixir 1.15+.
 ```elixir
 def deps do
   [
-    {:ollixir, "~> 0.2.0"}
+    {:ollixir, "~> 0.2.1"}
   ]
 end
 ```
+
+## New in 0.2.1
+
+- Target the Ollama v0.40.21 wire contract (`ShowResponse` retains `licenses` and
+  `serving_context_length`).
+- Endpoint inspection helpers: `Ollixir.base_url/1`, `Ollixir.local?/1`, and
+  `Ollixir.locality/1` (`:local` for loopback hosts `127.0.0.0/8`, `localhost`,
+  and `::1`; `:remote` otherwise).
+- Updated dependencies to latest Hex releases with full Elixir 1.20 / OTP 29
+  compatibility.
 
 ## New in 0.2.0
 

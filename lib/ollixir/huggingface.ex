@@ -1,5 +1,5 @@
 # Only compile this module if hf_hub is available
-# Add {:hf_hub, "~> 0.1.3"} to your deps to enable HuggingFace features
+# Add {:hf_hub, "~> 0.3.1"} to your deps to enable HuggingFace features
 if Code.ensure_loaded?(HfHub.Api) do
   defmodule Ollixir.HuggingFace do
     @moduledoc """
@@ -9,7 +9,7 @@ if Code.ensure_loaded?(HfHub.Api) do
       >
       > This module requires the `hf_hub` package. Add it to your dependencies:
       >
-      >     {:hf_hub, "~> 0.1.3"}
+      >     {:hf_hub, "~> 0.3.1"}
       >
       > The module will not be available if `hf_hub` is not installed.
 

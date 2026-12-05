@@ -26,10 +26,12 @@ defmodule Ollixir.Types.ShowResponse do
           template: String.t() | nil,
           modelfile: String.t() | nil,
           license: String.t() | nil,
+          licenses: [String.t()] | nil,
           parameters: String.t() | nil,
           capabilities: [String.t()] | nil,
           details: ModelDetails.t() | nil,
-          model_info: map() | nil
+          model_info: map() | nil,
+          serving_context_length: integer() | nil
         }
 
   defstruct [
@@ -51,10 +53,12 @@ defmodule Ollixir.Types.ShowResponse do
     :template,
     :modelfile,
     :license,
+    :licenses,
     :parameters,
     :capabilities,
     :details,
-    :model_info
+    :model_info,
+    :serving_context_length
   ]
 
   def from_map(map) do
@@ -77,10 +81,12 @@ defmodule Ollixir.Types.ShowResponse do
       template: map["template"],
       modelfile: map["modelfile"],
       license: map["license"],
+      licenses: map["licenses"],
       parameters: map["parameters"],
       capabilities: map["capabilities"],
       details: ModelDetails.from_map(map["details"]),
-      model_info: map["model_info"] || map["modelinfo"]
+      model_info: map["model_info"] || map["modelinfo"],
+      serving_context_length: map["serving_context_length"]
     }
   end
 

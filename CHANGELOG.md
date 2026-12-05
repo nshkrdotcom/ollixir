@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-05
+
+### Added
+
+- Endpoint inspection and locality helpers: `Ollixir.base_url/1`,
+  `Ollixir.local?/1`, and `Ollixir.locality/1` (recognizing loopback `localhost`,
+  `127.0.0.0/8`, and `::1` and failing closed for invalid URLs).
+- `licenses` and `serving_context_length` fields on `Ollixir.Types.ShowResponse`
+  matching Ollama v0.40.21 and `ollama-python` v0.6.5.
+
+### Changed
+
+- Target the Ollama v0.40.21 wire contract.
+- Updated dependencies to the latest Hex releases (`req ~> 0.7.5`,
+  `plug ~> 1.20`, `nimble_options ~> 1.2`, `hf_hub ~> 0.3.1`, `bandit ~> 1.15`,
+  `supertester ~> 0.6.0`, `ex_doc ~> 0.40.5`, `credo ~> 1.7.19`,
+  `dialyxir ~> 1.4.9`) and verified cleanly on Elixir 1.20 / OTP 29.
+
 ## [0.2.0] - 2026-11-25
 
 ### Added

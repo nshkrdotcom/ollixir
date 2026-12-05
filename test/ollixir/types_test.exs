@@ -162,10 +162,16 @@ defmodule Ollixir.TypesTest do
       res =
         ShowResponse.from_map(%{
           "modelfile" => "FROM llama3",
+          "license" => "MIT\nApache-2.0",
+          "licenses" => ["MIT", "Apache-2.0"],
+          "serving_context_length" => 8192,
           "details" => %{"format" => "gguf"}
         })
 
       assert res.modelfile == "FROM llama3"
+      assert res.license == "MIT\nApache-2.0"
+      assert res.licenses == ["MIT", "Apache-2.0"]
+      assert res.serving_context_length == 8192
       assert res.details.format == "gguf"
     end
   end

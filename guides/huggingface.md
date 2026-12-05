@@ -16,8 +16,8 @@ Add `hf_hub` to your dependencies in `mix.exs`:
 ```elixir
 defp deps do
   [
-    {:ollixir, "~> 0.2.0"},
-    {:hf_hub, "~> 0.1.3"}  # Required for Ollixir.HuggingFace module
+    {:ollixir, "~> 0.2.1"},
+    {:hf_hub, "~> 0.3.1"}  # Required for Ollixir.HuggingFace module
   ]
 end
 ```

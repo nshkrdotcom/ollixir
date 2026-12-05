@@ -224,6 +224,103 @@ defmodule Ollixir do
   def init(%Req.Request{} = req),
     do: struct(__MODULE__, req: req)
 
+  @doc """
+  Returns the normalized base URL configured on a client, or `nil` if unset or invalid.
+
+  ## Examples
+
+      iex> Ollixir.init("http://127.0.0.1:11434") |> Ollixir.base_url()
+      "http://127.0.0.1:11434/api"
+
+      iex> Ollixir.init("https://ollama.example.com") |> Ollixir.base_url()
+      "https://ollama.example.com/api"
+
+  """
+  @spec base_url(client()) :: String.t() | nil
+  def base_url(%__MODULE__{req: %Req.Request{} = req}) do
+    base = req.options[:base_url] || req.url
+
+    case Transport.parse_http_url(base) do
+      {:ok, uri} -> URI.to_string(uri)
+      {:error, _} -> nil
+    end
+  end
+
+  @doc """
+  Returns `true` if the client or URL targets a loopback address (`localhost`,
+  `127.0.0.0/8`, or `::1`), and `false` otherwise.
+
+  Fails closed (`false`) for invalid or unconfigured URLs.
+
+  ## Examples
+
+      iex> Ollixir.init("http://127.0.0.1:11434") |> Ollixir.local?()
+      true
+
+      iex> Ollixir.init("http://[::1]:11434") |> Ollixir.local?()
+      true
+
+      iex> Ollixir.init("https://ollama.com") |> Ollixir.local?()
+      false
+
+  """
+  @spec local?(client() | String.t() | URI.t()) :: boolean()
+  def local?(%__MODULE__{} = client) do
+    case base_url(client) do
+      nil -> false
+      url -> local?(url)
+    end
+  end
+
+  def local?(url) when is_binary(url) or is_struct(url, URI) do
+    case Transport.parse_http_url(url) do
+      {:ok, %URI{host: host}} -> loopback_host?(host)
+      {:error, _} -> false
+    end
+  end
+
+  def local?(_), do: false
+
+  @doc """
+  Returns `:local` if the client or URL targets a loopback address, or `:remote`
+  otherwise.
+
+  ## Examples
+
+      iex> Ollixir.init("http://127.0.0.1:11434") |> Ollixir.locality()
+      :local
+
+      iex> Ollixir.init("https://ollama.com") |> Ollixir.locality()
+      :remote
+
+  """
+  @spec locality(client() | String.t() | URI.t()) :: :local | :remote
+  def locality(client_or_url) do
+    if local?(client_or_url), do: :local, else: :remote
+  end
+
+  defp loopback_host?(host) when is_binary(host) do
+    normalized =
+      host
+      |> String.trim()
+      |> String.trim_leading("[")
+      |> String.trim_trailing("]")
+      |> String.trim_trailing(".")
+      |> String.downcase()
+
+    if normalized == "localhost" do
+      true
+    else
+      case :inet.parse_address(String.to_charlist(normalized)) do
+        {:ok, {127, _, _, _}} -> true
+        {:ok, {0, 0, 0, 0, 0, 0, 0, 1}} -> true
+        _ -> false
+      end
+    end
+  end
+
+  defp loopback_host?(_), do: false
+
   @spec init_req(keyword()) :: Req.Request.t()
   defp init_req(opts) do
     api_key = Keyword.get(opts, :api_key, System.get_env("OLLAMA_API_KEY"))
