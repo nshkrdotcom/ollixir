@@ -35,16 +35,16 @@ defmodule Ollixir.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:bandit, "~> 1.10", only: :test},
-      {:ex_doc, "~> 0.40.0", only: :dev, runtime: false},
-      {:hf_hub, "~> 0.1.3", optional: true},
+      {:bandit, "~> 1.15", only: :test},
+      {:ex_doc, "~> 0.40.5", only: :dev, runtime: false},
+      {:hf_hub, "~> 0.3.1", optional: true},
       {:jason, "~> 1.4"},
-      {:nimble_options, "~> 1.1"},
-      {:plug, "~> 1.19"},
-      {:req, "~> 0.5"},
-      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:supertester, "~> 0.5.1", only: :test}
+      {:nimble_options, "~> 1.2"},
+      {:plug, "~> 1.20"},
+      {:req, "~> 0.7.5"},
+      {:dialyxir, "~> 1.4.9", only: [:dev, :test], runtime: false},
+      {:credo, "~> 1.7.19", only: [:dev, :test], runtime: false},
+      {:supertester, "~> 0.6.0", only: :test}
     ]
   end
 
