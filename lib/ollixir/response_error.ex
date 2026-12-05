@@ -6,6 +6,8 @@ defmodule Ollixir.ResponseError do
   It includes both the HTTP status code and the API error message.
   """
 
+  alias Plug.Conn.Status
+
   defexception [:status, :message, :error, :body]
 
   @type t :: %__MODULE__{
@@ -82,23 +84,9 @@ defmodule Ollixir.ResponseError do
   def retryable?(_), do: false
 
   defp extract_error(body) when is_map(body) do
-    case body["error"] || body[:error] || body["message"] || body[:message] ||
-           response_error(body) do
-      error when is_binary(error) ->
-        error
-
-      error when is_map(error) ->
-        case error["message"] || error[:message] do
-          message when is_binary(message) -> message
-          _ -> inspect(error)
-        end
-
-      nil ->
-        nil
-
-      error ->
-        inspect(error)
-    end
+    body
+    |> raw_error_field()
+    |> format_error_field()
   end
 
   defp extract_error(""), do: nil
@@ -112,13 +100,29 @@ defmodule Ollixir.ResponseError do
 
   defp extract_error(_), do: nil
 
+  defp raw_error_field(body) do
+    body["error"] || body[:error] || body["message"] || body[:message] || response_error(body)
+  end
+
+  defp format_error_field(nil), do: nil
+  defp format_error_field(error) when is_binary(error), do: error
+
+  defp format_error_field(error) when is_map(error) do
+    case error["message"] || error[:message] do
+      message when is_binary(message) -> message
+      _ -> inspect(error)
+    end
+  end
+
+  defp format_error_field(error), do: inspect(error)
+
   defp response_error(%{"type" => "response.failed", "response" => %{"error" => error}}),
     do: error
 
   defp response_error(_), do: nil
 
   defp status_message(status) do
-    Plug.Conn.Status.reason_phrase(status)
+    Status.reason_phrase(status)
   rescue
     _ -> "Unknown error"
   end

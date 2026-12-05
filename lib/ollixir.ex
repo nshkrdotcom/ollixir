@@ -72,6 +72,25 @@ defmodule Ollixir do
     Web
   }
 
+  alias Ollixir.Types.{
+    ChatResponse,
+    EmbeddingsResponse,
+    EmbedResponse,
+    GenerateResponse,
+    ListResponse,
+    ModelRecommendationsResponse,
+    ProcessResponse,
+    ProgressResponse,
+    ServerStatusResponse,
+    ShowManifestsResponse,
+    ShowResponse,
+    StatusResponse,
+    SystemOneResponse,
+    ToolCall,
+    UserResponse,
+    VersionResponse
+  }
+
   defstruct [:req]
 
   @typedoc "Client struct"
@@ -379,21 +398,23 @@ defmodule Ollixir do
   defp normalize_base_url(url) when is_binary(url) do
     url = String.trim(url)
 
-    with {:ok, uri} <- parse_base_url(url) do
-      path = String.trim_trailing(uri.path || "", "/")
+    case parse_base_url(url) do
+      {:ok, uri} ->
+        path = String.trim_trailing(uri.path || "", "/")
 
-      path =
-        cond do
-          String.ends_with?(path, "/api") -> path
-          String.ends_with?(path, "/v1") -> String.trim_trailing(path, "/v1") <> "/api"
-          true -> path <> "/api"
-        end
+        path =
+          cond do
+            String.ends_with?(path, "/api") -> path
+            String.ends_with?(path, "/v1") -> String.trim_trailing(path, "/v1") <> "/api"
+            true -> path <> "/api"
+          end
 
-      URI.to_string(%{uri | path: path, query: nil, fragment: nil})
-    else
+        URI.to_string(%{uri | path: path, query: nil, fragment: nil})
+
       # Keep init/1's client return type. Route construction rejects this base
       # before any request step or adapter can run.
-      {:error, _} -> ""
+      {:error, _} ->
+        ""
     end
   end
 
@@ -424,7 +445,7 @@ defmodule Ollixir do
 
     with {:ok, uri} <- Transport.parse_http_url("http://" <> host) do
       explicit_port? = Regex.match?(~r/\]:\d+\z|\A[^\[\]:]+:\d+\z/, uri.authority)
-      {:ok, if(explicit_port?, do: uri, else: %{uri | port: 11434})}
+      {:ok, if(explicit_port?, do: uri, else: %{uri | port: 11_434})}
     end
   end
 
@@ -527,24 +548,21 @@ defmodule Ollixir do
 
   defp cast_fun_for(_endpoint, :map), do: nil
   defp cast_fun_for(_endpoint, nil), do: nil
-  defp cast_fun_for(:chat, :struct), do: &Ollixir.Types.ChatResponse.from_map/1
-  defp cast_fun_for(:completion, :struct), do: &Ollixir.Types.GenerateResponse.from_map/1
-  defp cast_fun_for(:embed, :struct), do: &Ollixir.Types.EmbedResponse.from_map/1
-  defp cast_fun_for(:embeddings, :struct), do: &Ollixir.Types.EmbeddingsResponse.from_map/1
-  defp cast_fun_for(:list_models, :struct), do: &Ollixir.Types.ListResponse.from_map/1
-  defp cast_fun_for(:list_running, :struct), do: &Ollixir.Types.ProcessResponse.from_map/1
-  defp cast_fun_for(:show_model, :struct), do: &Ollixir.Types.ShowResponse.from_map/1
-  defp cast_fun_for(:show_manifests, :struct), do: &Ollixir.Types.ShowManifestsResponse.from_map/1
-  defp cast_fun_for(:system_one, :struct), do: &Ollixir.Types.SystemOneResponse.from_map/1
-  defp cast_fun_for(:version, :struct), do: &Ollixir.Types.VersionResponse.from_map/1
-  defp cast_fun_for(:server_status, :struct), do: &Ollixir.Types.ServerStatusResponse.from_map/1
-  defp cast_fun_for(:whoami, :struct), do: &Ollixir.Types.UserResponse.from_map/1
-
-  defp cast_fun_for(:model_recommendations, :struct),
-    do: &Ollixir.Types.ModelRecommendationsResponse.from_map/1
-
-  defp cast_fun_for(:progress, :struct), do: &Ollixir.Types.ProgressResponse.from_map/1
-  defp cast_fun_for(:status, :struct), do: &Ollixir.Types.StatusResponse.from_map/1
+  defp cast_fun_for(:chat, :struct), do: &ChatResponse.from_map/1
+  defp cast_fun_for(:completion, :struct), do: &GenerateResponse.from_map/1
+  defp cast_fun_for(:embed, :struct), do: &EmbedResponse.from_map/1
+  defp cast_fun_for(:embeddings, :struct), do: &EmbeddingsResponse.from_map/1
+  defp cast_fun_for(:list_models, :struct), do: &ListResponse.from_map/1
+  defp cast_fun_for(:list_running, :struct), do: &ProcessResponse.from_map/1
+  defp cast_fun_for(:show_model, :struct), do: &ShowResponse.from_map/1
+  defp cast_fun_for(:show_manifests, :struct), do: &ShowManifestsResponse.from_map/1
+  defp cast_fun_for(:system_one, :struct), do: &SystemOneResponse.from_map/1
+  defp cast_fun_for(:version, :struct), do: &VersionResponse.from_map/1
+  defp cast_fun_for(:server_status, :struct), do: &ServerStatusResponse.from_map/1
+  defp cast_fun_for(:whoami, :struct), do: &UserResponse.from_map/1
+  defp cast_fun_for(:model_recommendations, :struct), do: &ModelRecommendationsResponse.from_map/1
+  defp cast_fun_for(:progress, :struct), do: &ProgressResponse.from_map/1
+  defp cast_fun_for(:status, :struct), do: &StatusResponse.from_map/1
   defp cast_fun_for(_endpoint, _format), do: nil
 
   defp apply_cast({:ok, body}, cast_fun) when is_map(body) and is_function(cast_fun) do
@@ -661,48 +679,45 @@ defmodule Ollixir do
   defp encode_message_images_one(other), do: {:ok, other}
 
   defp encode_normalized_message(message) do
-    message =
-      case message[:tool_calls] do
-        calls when is_list(calls) ->
-          Map.put(
-            message,
-            :tool_calls,
-            Enum.map(calls, fn
-              %Ollixir.Types.ToolCall{} = call -> call |> Map.from_struct() |> drop_nil_values()
-              call -> call
-            end)
-          )
+    message = normalize_message_tool_calls(message)
+    encode_message_images_field(message, fetch_images_field(message))
+  end
 
-        _ ->
-          message
-      end
+  defp normalize_message_tool_calls(%{tool_calls: calls} = message) when is_list(calls) do
+    normalized =
+      Enum.map(calls, fn
+        %ToolCall{} = call -> call |> Map.from_struct() |> drop_nil_values()
+        call -> call
+      end)
 
-    {key, images} =
-      cond do
-        Map.has_key?(message, :images) -> {:images, Map.get(message, :images)}
-        Map.has_key?(message, "images") -> {"images", Map.get(message, "images")}
-        true -> {nil, nil}
-      end
+    Map.put(message, :tool_calls, normalized)
+  end
 
+  defp normalize_message_tool_calls(message), do: message
+
+  defp fetch_images_field(message) do
     cond do
-      is_nil(key) ->
-        {:ok, drop_nil_values(message)}
-
-      is_nil(images) ->
-        {:ok, drop_nil_values(message)}
-
-      is_list(images) ->
-        case Image.encode_all(images) do
-          {:ok, encoded} ->
-            {:ok, drop_nil_values(Map.put(message, key, encoded))}
-
-          {:error, reason} ->
-            {:error, RequestError.exception(message: "Image encoding failed", reason: reason)}
-        end
-
-      true ->
-        {:error, RequestError.invalid_type(:images, images, "list")}
+      Map.has_key?(message, :images) -> {:images, Map.get(message, :images)}
+      Map.has_key?(message, "images") -> {"images", Map.get(message, "images")}
+      true -> {nil, nil}
     end
+  end
+
+  defp encode_message_images_field(message, {nil, _}), do: {:ok, drop_nil_values(message)}
+  defp encode_message_images_field(message, {_key, nil}), do: {:ok, drop_nil_values(message)}
+
+  defp encode_message_images_field(message, {key, images}) when is_list(images) do
+    case Image.encode_all(images) do
+      {:ok, encoded} ->
+        {:ok, drop_nil_values(Map.put(message, key, encoded))}
+
+      {:error, reason} ->
+        {:error, RequestError.exception(message: "Image encoding failed", reason: reason)}
+    end
+  end
+
+  defp encode_message_images_field(_message, {_key, images}) do
+    {:error, RequestError.invalid_type(:images, images, "list")}
   end
 
   defp drop_nil_values(map) do
@@ -1399,20 +1414,10 @@ defmodule Ollixir do
     cast_fun = cast_fun_for(:status, format)
 
     with {:ok, params} <- validate_params(params, schema_def(:copy_model)) do
-      result =
-        client
-        |> req(:post, "/copy", json: Enum.into(params, %{}))
-        |> res_status()
-
-      if format == :struct do
-        case result do
-          {:ok, true} -> apply_cast({:ok, %{"status" => "success"}}, cast_fun)
-          {:ok, false} -> apply_cast({:ok, %{"status" => "error"}}, cast_fun)
-          {:error, _} = error -> error
-        end
-      else
-        result
-      end
+      client
+      |> req(:post, "/copy", json: Enum.into(params, %{}))
+      |> res_status()
+      |> format_status_result(format, cast_fun)
     end
   end
 
@@ -1468,22 +1473,20 @@ defmodule Ollixir do
 
     with {:ok, params} <- validate_params(params, schema_def(:delete_model)),
          :ok <- validate_model_name(params) do
-      result =
-        client
-        |> req(:delete, "/delete", json: Enum.into(params, %{}))
-        |> res_status()
-
-      if format == :struct do
-        case result do
-          {:ok, true} -> apply_cast({:ok, %{"status" => "success"}}, cast_fun)
-          {:ok, false} -> apply_cast({:ok, %{"status" => "error"}}, cast_fun)
-          {:error, _} = error -> error
-        end
-      else
-        result
-      end
+      client
+      |> req(:delete, "/delete", json: Enum.into(params, %{}))
+      |> res_status()
+      |> format_status_result(format, cast_fun)
     end
   end
+
+  defp format_status_result({:ok, true}, :struct, cast_fun),
+    do: apply_cast({:ok, %{"status" => "success"}}, cast_fun)
+
+  defp format_status_result({:ok, false}, :struct, cast_fun),
+    do: apply_cast({:ok, %{"status" => "error"}}, cast_fun)
+
+  defp format_status_result(result, _format, _cast_fun), do: result
 
   @doc """
   Alias for `delete_model/2` to match the Python client's `delete`.
@@ -2110,22 +2113,7 @@ defmodule Ollixir do
 
       cond do
         stream_opt ->
-          opts =
-            opts
-            |> Keyword.update!(:json, &Map.put(&1, :stream, true))
-            |> Keyword.merge(decode_body: false, retry: false, compressed: false)
-
-          work = fn dest ->
-            Ollixir.StreamWorker.run(fn -> native_stream(req, opts, dest, cast_fun, endpoint) end)
-          end
-
-          case stream_opt do
-            true ->
-              {:ok, Ollixir.StreamWorker.enumerable(work, req)}
-
-            pid ->
-              {:ok, Ollixir.StreamWorker.task(work, pid, req)}
-          end
+          dispatch_native_stream(req, opts, stream_opt, cast_fun, endpoint)
 
         streaming_endpoint and is_map(Keyword.get(opts, :json)) ->
           opts = Keyword.update!(opts, :json, &Map.put(&1, :stream, false))
@@ -2134,6 +2122,22 @@ defmodule Ollixir do
         true ->
           Transport.request_req(req, opts)
       end
+    end
+  end
+
+  defp dispatch_native_stream(req, opts, stream_opt, cast_fun, endpoint) do
+    opts =
+      opts
+      |> Keyword.update!(:json, &Map.put(&1, :stream, true))
+      |> Keyword.merge(decode_body: false, retry: false, compressed: false)
+
+    work = fn dest ->
+      Ollixir.StreamWorker.run(fn -> native_stream(req, opts, dest, cast_fun, endpoint) end)
+    end
+
+    case stream_opt do
+      true -> {:ok, Ollixir.StreamWorker.enumerable(work, req)}
+      pid -> {:ok, Ollixir.StreamWorker.task(work, pid, req)}
     end
   end
 
@@ -2183,55 +2187,66 @@ defmodule Ollixir do
 
   # Native streaming uses NDJSON, not one JSON object per transport chunk.
   defp native_stream(req, opts, dest, cast_fun, endpoint) do
-    handler = fn {:data, chunk}, {request, response} ->
-      response = native_chunk(response, chunk, dest, cast_fun, endpoint)
-
-      action =
-        if response.status in 200..299 and
-             (response.private[:ollixir_ndjson_error] || native_terminal?(response.body, endpoint)),
-           do: :halt,
-           else: :cont
-
-      {action, {request, response}}
-    end
+    handler = native_stream_handler(dest, cast_fun, endpoint)
 
     case Transport.request_req(req, Keyword.put(opts, :into, handler)) do
       {:ok, %{status: status} = response} when status in 200..299 ->
-        response =
-          cond do
-            Map.has_key?(response.private, :ollixir_ndjson) ->
-              response
-
-            is_binary(response.body) ->
-              native_chunk(%{response | body: ""}, response.body, dest, cast_fun, endpoint)
-
-            is_map(response.body) ->
-              native_line(
-                %{response | body: ""},
-                Jason.encode!(response.body),
-                dest,
-                cast_fun,
-                endpoint
-              )
-
-            true ->
-              response
-          end
-
-        buffer = Map.get(response.private, :ollixir_ndjson, "")
-
-        response =
-          if native_terminal?(response.body, endpoint),
-            do: response,
-            else: native_line(response, buffer, dest, cast_fun, endpoint)
-
-        case response.private[:ollixir_ndjson_error] do
-          nil -> finish_native(response, endpoint)
-          error -> {:error, error}
-        end
+        finalize_native_stream(response, dest, cast_fun, endpoint)
 
       result ->
         Ollixir.Transport.result(result)
+    end
+  end
+
+  defp native_stream_handler(dest, cast_fun, endpoint) do
+    fn {:data, chunk}, {request, response} ->
+      response = native_chunk(response, chunk, dest, cast_fun, endpoint)
+      action = if halt_native_stream?(response, endpoint), do: :halt, else: :cont
+      {action, {request, response}}
+    end
+  end
+
+  defp halt_native_stream?(%{status: status} = response, endpoint) when status in 200..299 do
+    not is_nil(response.private[:ollixir_ndjson_error]) or
+      native_terminal?(response.body, endpoint)
+  end
+
+  defp halt_native_stream?(_response, _endpoint), do: false
+
+  defp finalize_native_stream(response, dest, cast_fun, endpoint) do
+    response = ingest_buffered_body(response, dest, cast_fun, endpoint)
+    buffer = Map.get(response.private, :ollixir_ndjson, "")
+
+    response =
+      if native_terminal?(response.body, endpoint),
+        do: response,
+        else: native_line(response, buffer, dest, cast_fun, endpoint)
+
+    case response.private[:ollixir_ndjson_error] do
+      nil -> finish_native(response, endpoint)
+      error -> {:error, error}
+    end
+  end
+
+  defp ingest_buffered_body(response, dest, cast_fun, endpoint) do
+    cond do
+      Map.has_key?(response.private, :ollixir_ndjson) ->
+        response
+
+      is_binary(response.body) ->
+        native_chunk(%{response | body: ""}, response.body, dest, cast_fun, endpoint)
+
+      is_map(response.body) ->
+        native_line(
+          %{response | body: ""},
+          Jason.encode!(response.body),
+          dest,
+          cast_fun,
+          endpoint
+        )
+
+      true ->
+        response
     end
   end
 
@@ -2283,18 +2298,22 @@ defmodule Ollixir do
         response
 
       true ->
-        case Jason.decode(line) do
-          {:ok, %{"error" => _} = data} ->
-            native_error(response, ResponseError.exception(status: response.status, body: data))
+        decode_native_line(response, line, dest, cast_fun)
+    end
+  end
 
-          {:ok, data} when is_map(data) ->
-            payload = if is_function(cast_fun), do: cast_fun.(data), else: data
-            Ollixir.StreamWorker.emit(dest, payload)
-            %{response | body: merge_native(response.body, data)}
+  defp decode_native_line(response, line, dest, cast_fun) do
+    case Jason.decode(line) do
+      {:ok, %{"error" => _} = data} ->
+        native_error(response, ResponseError.exception(status: response.status, body: data))
 
-          _ ->
-            native_error(response, RequestError.exception("Invalid NDJSON response"))
-        end
+      {:ok, data} when is_map(data) ->
+        payload = if is_function(cast_fun), do: cast_fun.(data), else: data
+        Ollixir.StreamWorker.emit(dest, payload)
+        %{response | body: merge_native(response.body, data)}
+
+      _ ->
+        native_error(response, RequestError.exception("Invalid NDJSON response"))
     end
   end
 

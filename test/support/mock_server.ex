@@ -503,55 +503,53 @@ defmodule Ollixir.MockServer do
   post "/generate" do
     params = conn.body_params
 
-    cond do
-      invalid_options?(params["options"]) ->
-        respond(conn, 400)
+    if invalid_options?(params["options"]) do
+      respond(conn, 400)
+    else
+      case params do
+        %{"model" => "audit-truncated"} ->
+          conn
+          |> put_resp_content_type("application/x-ndjson")
+          |> send_resp(200, ~s({"response":"partial","done":false}\n))
 
-      true ->
-        case params do
-          %{"model" => "audit-truncated"} ->
-            conn
-            |> put_resp_content_type("application/x-ndjson")
-            |> send_resp(200, ~s({"response":"partial","done":false}\n))
+        %{"model" => "audit-fragmented"} ->
+          conn = conn |> put_resp_content_type("application/x-ndjson") |> send_chunked(200)
+          {:ok, conn} = chunk(conn, "{\"response\":\"caf" <> <<195>>)
+          {:ok, conn} = chunk(conn, <<169>> <> "\",\"done\":false}\r")
+          {:ok, conn} = chunk(conn, "\n{\"response\":\"\",\"done\":true}\n")
+          conn
 
-          %{"model" => "audit-fragmented"} ->
-            conn = conn |> put_resp_content_type("application/x-ndjson") |> send_chunked(200)
-            {:ok, conn} = chunk(conn, "{\"response\":\"caf" <> <<195>>)
-            {:ok, conn} = chunk(conn, <<169>> <> "\",\"done\":false}\r")
-            {:ok, conn} = chunk(conn, "\n{\"response\":\"\",\"done\":true}\n")
-            conn
+        %{"model" => "audit-stream-error"} ->
+          conn
+          |> put_resp_content_type("application/x-ndjson")
+          |> send_resp(
+            200,
+            ~s({"response":"partial","done":false}\n{"error":"runner failed"}\n)
+          )
 
-          %{"model" => "audit-stream-error"} ->
-            conn
-            |> put_resp_content_type("application/x-ndjson")
-            |> send_resp(
-              200,
-              ~s({"response":"partial","done":false}\n{"error":"runner failed"}\n)
-            )
+        %{"model" => "audit-denied"} ->
+          conn
+          |> put_resp_content_type("application/json")
+          |> send_resp(401, ~s({"error":"signin required","signin_url":"https://example.test"}))
 
-          %{"model" => "audit-denied"} ->
-            conn
-            |> put_resp_content_type("application/json")
-            |> send_resp(401, ~s({"error":"signin required","signin_url":"https://example.test"}))
+        %{"format" => fmt} when is_map(fmt) ->
+          respond(conn, :completion_structured)
 
-          %{"format" => fmt} when is_map(fmt) ->
-            respond(conn, :completion_structured)
+        %{"model" => "gpt-oss", "think" => true} ->
+          respond(conn, :completion_thinking)
 
-          %{"model" => "gpt-oss", "think" => true} ->
-            respond(conn, :completion_thinking)
+        %{"suffix" => _} ->
+          respond(conn, :completion_fim)
 
-          %{"suffix" => _} ->
-            respond(conn, :completion_fim)
+        %{"logprobs" => true} ->
+          respond(conn, :completion_logprobs)
 
-          %{"logprobs" => true} ->
-            respond(conn, :completion_logprobs)
+        %{"images" => images} when is_list(images) ->
+          if valid_images?(images), do: respond(conn, :completion), else: respond(conn, 400)
 
-          %{"images" => images} when is_list(images) ->
-            if valid_images?(images), do: respond(conn, :completion), else: respond(conn, 400)
-
-          _ ->
-            handle_request(conn, :completion)
-        end
+        _ ->
+          handle_request(conn, :completion)
+      end
     end
   end
 

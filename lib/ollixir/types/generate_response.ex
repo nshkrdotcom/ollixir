@@ -5,7 +5,7 @@ defmodule Ollixir.Types.GenerateResponse do
 
   use Ollixir.Types.Base
 
-  alias Ollixir.Types.Logprob
+  alias Ollixir.Types.{Logprob, ToolCall}
 
   @type t :: %__MODULE__{
           tool_calls: [Ollixir.Types.ToolCall.t()] | nil,
@@ -77,7 +77,7 @@ defmodule Ollixir.Types.GenerateResponse do
   end
 
   defp parse_tool_calls(nil), do: nil
-  defp parse_tool_calls(calls), do: Enum.map(calls, &Ollixir.Types.ToolCall.from_map/1)
+  defp parse_tool_calls(calls), do: Enum.map(calls, &ToolCall.from_map/1)
 
   defp parse_logprobs(nil), do: nil
   defp parse_logprobs(probs), do: Enum.map(probs, &Logprob.from_map/1)

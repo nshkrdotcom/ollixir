@@ -5,7 +5,7 @@ defmodule Ollixir.Types.ShowResponse do
 
   use Ollixir.Types.Base
 
-  alias Ollixir.Types.ModelDetails
+  alias Ollixir.Types.{Message, ModelDetails}
 
   @type t :: %__MODULE__{
           messages: [Ollixir.Types.Message.t()] | nil,
@@ -91,7 +91,7 @@ defmodule Ollixir.Types.ShowResponse do
   end
 
   defp parse_messages(nil), do: nil
-  defp parse_messages(messages), do: Enum.map(messages, &Ollixir.Types.Message.from_map/1)
+  defp parse_messages(messages), do: Enum.map(messages, &Message.from_map/1)
 
   @doc """
   Check if model has a capability.

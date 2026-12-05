@@ -407,32 +407,29 @@ if Code.ensure_loaded?(HfHub.Api) do
       hf_opts = Keyword.take(opts, [:revision, :token])
 
       with {:ok, ggufs} <- list_gguf_files(repo_id, hf_opts) do
-        if Enum.empty?(ggufs) do
-          {:error, :no_gguf_files}
-        else
-          preferred = opts[:quantization]
-          max_size = opts[:max_size_gb]
+        select_from_ggufs(repo_id, ggufs, opts[:quantization], opts[:max_size_gb])
+      end
+    end
 
-          selected =
-            cond do
-              # User specified a quantization
-              preferred ->
-                target = String.upcase(preferred)
-                Enum.find(ggufs, fn g -> g.quantization == target end) || List.first(ggufs)
+    defp select_from_ggufs(_repo_id, [], _preferred, _max_size), do: {:error, :no_gguf_files}
 
-              # Auto-select with optional size constraint
-              true ->
-                best = best_quantization(ggufs, max_size_gb: max_size)
-                Enum.find(ggufs, fn g -> g.quantization == best end)
-            end
+    defp select_from_ggufs(repo_id, ggufs, preferred, max_size) do
+      selected = find_selected_gguf(ggufs, preferred, max_size)
 
-          if selected do
-            model = model_ref(repo_id, quantization: selected.quantization)
-            {:ok, model, selected}
-          else
-            {:error, :no_matching_quantization}
-          end
-        end
+      if selected do
+        {:ok, model_ref(repo_id, quantization: selected.quantization), selected}
+      else
+        {:error, :no_matching_quantization}
+      end
+    end
+
+    defp find_selected_gguf(ggufs, preferred, max_size) do
+      if preferred do
+        target = String.upcase(preferred)
+        Enum.find(ggufs, &(&1.quantization == target)) || List.first(ggufs)
+      else
+        best = best_quantization(ggufs, max_size_gb: max_size)
+        Enum.find(ggufs, &(&1.quantization == best))
       end
     end
 

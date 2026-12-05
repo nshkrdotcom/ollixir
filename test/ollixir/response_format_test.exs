@@ -3,8 +3,8 @@ defmodule Ollixir.ResponseFormatTest do
 
   alias Ollixir.Types.{
     ChatResponse,
-    EmbedResponse,
     EmbeddingsResponse,
+    EmbedResponse,
     GenerateResponse,
     ListResponse
   }
@@ -48,16 +48,9 @@ defmodule Ollixir.ResponseFormatTest do
     end
 
     test "embeddings returns struct", %{client: client} do
-      # Use apply/3 to avoid deprecation warning.
-      assert {:ok, %EmbeddingsResponse{} = res} =
-               apply(Ollixir, :embeddings, [
-                 client,
-                 [
-                   model: "llama2",
-                   prompt: "Hello",
-                   response_format: :struct
-                 ]
-               ])
+      # Dynamic dispatch avoids a compile-time deprecation warning while still testing embeddings/2.
+      args = [client, [model: "llama2", prompt: "Hello", response_format: :struct]]
+      assert {:ok, %EmbeddingsResponse{} = res} = apply(Ollixir, :embeddings, args)
 
       assert is_list(res.embedding)
     end

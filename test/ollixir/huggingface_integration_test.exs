@@ -17,7 +17,7 @@ defmodule Ollixir.HuggingFaceIntegrationTest do
       {:ok, ggufs} = HuggingFace.list_gguf_files("bartowski/Llama-3.2-1B-Instruct-GGUF")
 
       assert is_list(ggufs)
-      assert length(ggufs) > 0
+      assert ggufs != []
 
       # Check structure of returned items
       [first | _] = ggufs
@@ -45,7 +45,7 @@ defmodule Ollixir.HuggingFaceIntegrationTest do
 
       # Should have at least some recognized quantizations
       recognized = Enum.reject(quants, &(&1 == "unknown"))
-      assert length(recognized) > 0
+      assert recognized != []
 
       # Common ones should be present
       assert "Q4_K_M" in quants or "Q4_K_S" in quants

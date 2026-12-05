@@ -186,8 +186,7 @@ defmodule Ollixir.HuggingFaceTest do
   describe "quant_preference/0" do
     test "returns a non-empty list" do
       prefs = HuggingFace.quant_preference()
-      assert is_list(prefs)
-      assert length(prefs) > 0
+      assert [_ | _] = prefs
     end
 
     test "Q4_K_M is first preference" do

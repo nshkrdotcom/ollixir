@@ -97,18 +97,18 @@ defmodule Ollixir.Options do
   @spec build(keyword()) :: {:ok, t()} | {:error, term()}
   def build(opts) when is_list(opts) do
     Enum.reduce_while(opts, {:ok, new()}, fn {key, value}, {:ok, acc} ->
-      key = normalize_key(key)
-
-      if key in @fields do
-        case validate_option(key, value) do
-          :ok -> {:cont, {:ok, Map.put(acc, key, value)}}
-          {:error, _} = error -> {:halt, error}
-        end
-      else
-        {:cont, {:ok, put_extra(acc, key, value)}}
-      end
+      put_option(acc, normalize_key(key), value)
     end)
   end
+
+  defp put_option(acc, key, value) when key in @fields do
+    case validate_option(key, value) do
+      :ok -> {:cont, {:ok, Map.put(acc, key, value)}}
+      {:error, _} = error -> {:halt, error}
+    end
+  end
+
+  defp put_option(acc, key, value), do: {:cont, {:ok, put_extra(acc, key, value)}}
 
   @doc """
   Build options, raising on validation error.
@@ -275,12 +275,10 @@ defmodule Ollixir.Options do
   defp normalize_key(key) when is_atom(key), do: key
 
   defp normalize_key(key) when is_binary(key) do
-    try do
-      atom = String.to_existing_atom(key)
-      if atom in @fields, do: atom, else: key
-    rescue
-      ArgumentError -> key
-    end
+    atom = String.to_existing_atom(key)
+    if atom in @fields, do: atom, else: key
+  rescue
+    ArgumentError -> key
   end
 
   defp put_extra(%__MODULE__{} = opts, key, value) do

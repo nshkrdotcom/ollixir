@@ -57,7 +57,7 @@ defmodule Ollixir.Protocol do
     end)
   end
 
-  defp invalid_body(), do: {:error, RequestError.exception("Expected a map or keyword list")}
+  defp invalid_body, do: {:error, RequestError.exception("Expected a map or keyword list")}
 
   def require_fields(body, fields) do
     case Enum.find(fields, fn key ->
@@ -125,14 +125,18 @@ defmodule Ollixir.Protocol do
       opts = Transport.secure_options(opts)
       mode = if mode == :sse, do: {:sse, terminal_event(path)}, else: mode
 
-      work = fn dest ->
-        Ollixir.StreamWorker.run(fn -> run_stream(client.req, opts, dest, mode) end)
-      end
+      work = stream_work(client.req, opts, mode)
 
       case stream do
         true -> {:ok, Ollixir.StreamWorker.enumerable(work, client.req)}
         pid when is_pid(pid) -> {:ok, Ollixir.StreamWorker.task(work, pid, client.req)}
       end
+    end
+  end
+
+  defp stream_work(req, opts, mode) do
+    fn dest ->
+      Ollixir.StreamWorker.run(fn -> run_stream(req, opts, dest, mode) end)
     end
   end
 

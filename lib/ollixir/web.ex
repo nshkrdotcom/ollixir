@@ -126,7 +126,7 @@ defmodule Ollixir.Web do
 
   defp cast_search(_), do: {:error, RequestError.exception("Expected a web search results list")}
 
-  defp invalid_response(), do: {:error, RequestError.exception("Expected a web JSON object")}
+  defp invalid_response, do: {:error, RequestError.exception("Expected a web JSON object")}
 
   defp validate_search_opts(opts) do
     query = Keyword.get(opts, :query)
@@ -172,22 +172,7 @@ defmodule Ollixir.Web do
         if source == destination do
           Req.Request.put_option(req, :base_url, base_url)
         else
-          # Do not transplant arbitrary headers, auth steps, query parameters,
-          # cookies, proxy configuration or TLS client credentials to a new host.
-          # The adapter is intentionally retained for custom transports/tests.
-          safe_opts =
-            req.options
-            |> Map.take([:receive_timeout, :pool_timeout])
-            |> Map.to_list()
-
-          headers =
-            for {name, values} <- Map.take(req.headers, ["user-agent", "accept"]),
-                value <- values,
-                do: {name, value}
-
-          Req.Request.new()
-          |> Req.Steps.attach()
-          |> Req.merge(safe_opts ++ [base_url: base_url, adapter: req.adapter, headers: headers])
+          build_isolated_req(req, base_url)
         end
 
       with {:ok, req} <- ensure_auth(req, destination, api_key) do
@@ -196,43 +181,63 @@ defmodule Ollixir.Web do
     end
   end
 
+  defp build_isolated_req(req, base_url) do
+    # Do not transplant arbitrary headers, auth steps, query parameters,
+    # cookies, proxy configuration or TLS client credentials to a new host.
+    # The adapter is intentionally retained for custom transports/tests.
+    safe_opts =
+      req.options
+      |> Map.take([:receive_timeout, :pool_timeout])
+      |> Map.to_list()
+
+    headers =
+      for {name, values} <- Map.take(req.headers, ["user-agent", "accept"]),
+          value <- values,
+          do: {name, value}
+
+    Req.Request.new()
+    |> Req.Steps.attach()
+    |> Req.merge(safe_opts ++ [base_url: base_url, adapter: req.adapter, headers: headers])
+  end
+
   defp ensure_auth(req, destination, api_key) do
     cloud? = destination == {"https", "ollama.com", 443}
+    apply_web_auth(req, cloud?, api_key)
+  end
 
-    cond do
-      is_binary(api_key) and api_key != "" ->
-        # Explicitly scoped to this web destination; override any Req auth step.
-        req = %{req | options: Map.delete(req.options, :auth)}
-        {:ok, Req.Request.put_header(req, "authorization", "Bearer " <> api_key)}
+  defp apply_web_auth(req, _cloud?, api_key) when is_binary(api_key) and api_key != "" do
+    # Explicitly scoped to this web destination; override any Req auth step.
+    req = %{req | options: Map.delete(req.options, :auth)}
+    {:ok, Req.Request.put_header(req, "authorization", "Bearer " <> api_key)}
+  end
 
-      api_key == nil ->
-        req = %{req | options: Map.delete(req.options, :auth)}
-        req = Req.Request.delete_header(req, "authorization")
+  defp apply_web_auth(req, cloud?, nil) do
+    req = %{req | options: Map.delete(req.options, :auth)}
+    req = Req.Request.delete_header(req, "authorization")
+    if cloud?, do: missing_web_key(), else: {:ok, req}
+  end
 
-        if cloud?, do: missing_web_key(), else: {:ok, req}
+  defp apply_web_auth(req, true, :default) do
+    case Req.Request.get_header(req, "authorization") do
+      [] ->
+        cloud_env_auth(req)
 
-      api_key != :default ->
-        {:error, RequestError.exception(message: "Invalid web API key", reason: :invalid_api_key)}
+      ["Bearer " <> key] when key != "" ->
+        {:ok, %{req | options: Map.delete(req.options, :auth)}}
 
-      cloud? ->
-        case Req.Request.get_header(req, "authorization") do
-          [] ->
-            cloud_env_auth(req)
-
-          ["Bearer " <> key] when key != "" ->
-            {:ok, %{req | options: Map.delete(req.options, :auth)}}
-
-          _ ->
-            {:error,
-             RequestError.exception(
-               message: "Authorization header with Bearer token is required for web endpoints",
-               reason: :invalid_api_key
-             )}
-        end
-
-      true ->
-        {:ok, req}
+      _ ->
+        {:error,
+         RequestError.exception(
+           message: "Authorization header with Bearer token is required for web endpoints",
+           reason: :invalid_api_key
+         )}
     end
+  end
+
+  defp apply_web_auth(req, false, :default), do: {:ok, req}
+
+  defp apply_web_auth(_req, _cloud?, _invalid) do
+    {:error, RequestError.exception(message: "Invalid web API key", reason: :invalid_api_key)}
   end
 
   defp cloud_env_auth(req) do
@@ -299,12 +304,12 @@ defmodule Ollixir.Web do
   end
 
   defp normalize_base_url(url) when is_binary(url) do
-    with {:ok, %URI{query: nil, fragment: nil} = uri} <-
-           Ollixir.Transport.parse_http_url(url) do
-      path = String.trim_trailing(uri.path || "", "/")
-      path = if String.ends_with?(path, "/api"), do: path, else: path <> "/api"
-      {:ok, URI.to_string(%{uri | path: path})}
-    else
+    case Ollixir.Transport.parse_http_url(url) do
+      {:ok, %URI{query: nil, fragment: nil} = uri} ->
+        path = String.trim_trailing(uri.path || "", "/")
+        path = if String.ends_with?(path, "/api"), do: path, else: path <> "/api"
+        {:ok, URI.to_string(%{uri | path: path})}
+
       _ ->
         {:error, RequestError.exception("Expected an absolute web base URL without credentials")}
     end

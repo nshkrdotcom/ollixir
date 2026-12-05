@@ -203,7 +203,7 @@ defmodule OllixirTest do
                )
 
       assert is_list(res["logprobs"])
-      assert length(res["logprobs"]) > 0
+      assert res["logprobs"] != []
       first = hd(res["logprobs"])
       assert is_binary(first["token"])
       assert is_number(first["logprob"])
@@ -543,30 +543,18 @@ defmodule OllixirTest do
 
   describe "embeddings/2 (deprecated)" do
     test "generates an embedding for a given prompt", %{client: client} do
-      # Use apply/3 to avoid deprecation warning - we still need to test the deprecated function
-      assert {:ok, res} =
-               apply(Ollixir, :embeddings, [
-                 client,
-                 [
-                   model: "llama2",
-                   prompt: "Why is the sky blue?"
-                 ]
-               ])
+      # Dynamic dispatch avoids a compile-time deprecation warning while still testing embeddings/2.
+      args = [client, [model: "llama2", prompt: "Why is the sky blue?"]]
+      assert {:ok, res} = apply(Ollixir, :embeddings, args)
 
       assert is_list(res["embedding"])
       assert length(res["embedding"]) == 10
     end
 
     test "returns error when model not found", %{client: client} do
-      # Use apply/3 to avoid deprecation warning - we still need to test the deprecated function
-      assert {:error, %ResponseError{status: 404}} =
-               apply(Ollixir, :embeddings, [
-                 client,
-                 [
-                   model: "not-found",
-                   prompt: "Why is the sky blue?"
-                 ]
-               ])
+      # Dynamic dispatch avoids a compile-time deprecation warning while still testing embeddings/2.
+      args = [client, [model: "not-found", prompt: "Why is the sky blue?"]]
+      assert {:error, %ResponseError{status: 404}} = apply(Ollixir, :embeddings, args)
     end
   end
 

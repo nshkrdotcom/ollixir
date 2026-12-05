@@ -1,5 +1,7 @@
 defmodule Ollixir.HTTPError do
   @moduledoc false
+  alias Plug.Conn.Status
+
   defexception [:status, :message]
 
   @impl true
@@ -11,7 +13,7 @@ defmodule Ollixir.HTTPError do
   def exception(status) do
     struct(__MODULE__,
       status: status,
-      message: Plug.Conn.Status.reason_phrase(status)
+      message: Status.reason_phrase(status)
     )
   end
 end

@@ -1,6 +1,8 @@
 defmodule Ollixir.AliasesTest do
   use Supertester.ExUnitFoundation, isolation: :full_isolation, async: false
 
+  alias Ollixir.Types.{ListResponse, ProcessResponse, StatusResponse}
+
   setup_all do
     {:ok, client: Ollixir.init("http://localhost:4000")}
   end
@@ -50,8 +52,8 @@ defmodule Ollixir.AliasesTest do
       false ->
         assert false == false
 
-      %Ollixir.Types.StatusResponse{} = status ->
-        assert Ollixir.Types.StatusResponse.success?(status)
+      %StatusResponse{} = status ->
+        assert StatusResponse.success?(status)
     end
   end
 
@@ -65,12 +67,12 @@ defmodule Ollixir.AliasesTest do
       false ->
         assert false == false
 
-      %Ollixir.Types.StatusResponse{} = status ->
-        assert Ollixir.Types.StatusResponse.success?(status)
+      %StatusResponse{} = status ->
+        assert StatusResponse.success?(status)
     end
   end
 
   defp models_from_response(%{"models" => models}) when is_list(models), do: models
-  defp models_from_response(%Ollixir.Types.ListResponse{models: models}), do: models
-  defp models_from_response(%Ollixir.Types.ProcessResponse{models: models}), do: models
+  defp models_from_response(%ListResponse{models: models}), do: models
+  defp models_from_response(%ProcessResponse{models: models}), do: models
 end

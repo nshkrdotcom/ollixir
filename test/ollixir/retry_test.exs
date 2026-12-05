@@ -1,7 +1,7 @@
 defmodule Ollixir.RetryTest do
   use Supertester.ExUnitFoundation, isolation: :basic
 
-  alias Ollixir.{Retry, ResponseError}
+  alias Ollixir.{ResponseError, Retry}
 
   test "retries until success" do
     counter = :counters.new(1, [])

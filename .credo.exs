@@ -8,13 +8,13 @@
       },
       plugins: [],
       requires: [],
-      strict: false,
+      strict: true,
       parse_timeout: 5000,
       color: true,
       checks: %{
-        enabled: [
-          {Credo.Check.Readability.ModuleDoc, false},
-          {Credo.Check.Design.TagTODO, false}
+        disabled: [
+          {Credo.Check.Readability.ModuleDoc, []},
+          {Credo.Check.Design.TagTODO, []}
         ]
       }
     }

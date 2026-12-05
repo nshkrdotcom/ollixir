@@ -30,18 +30,22 @@ defmodule Ollixir.Transport do
 
   def normalize_keys(map, keys) do
     Enum.reduce_while(keys, {:ok, map}, fn key, {:ok, acc} ->
-      case Map.pop(acc, Atom.to_string(key)) do
-        {_, ^acc} ->
-          {:cont, {:ok, acc}}
-
-        {value, rest} ->
-          if Map.has_key?(rest, key) do
-            {:halt, {:error, RequestError.exception("Duplicate request field #{key}")}}
-          else
-            {:cont, {:ok, Map.put(rest, key, value)}}
-          end
-      end
+      normalize_single_key(acc, key)
     end)
+  end
+
+  defp normalize_single_key(acc, key) do
+    case Map.pop(acc, Atom.to_string(key)) do
+      {_, ^acc} ->
+        {:cont, {:ok, acc}}
+
+      {value, rest} ->
+        if Map.has_key?(rest, key) do
+          {:halt, {:error, RequestError.exception("Duplicate request field #{key}")}}
+        else
+          {:cont, {:ok, Map.put(rest, key, value)}}
+        end
+    end
   end
 
   def parse_http_url(value) when is_binary(value) do

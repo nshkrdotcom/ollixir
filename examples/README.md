@@ -2,6 +2,17 @@
 
 Examples demonstrating Ollixir features, designed to run against a real Ollama server.
 
+## Quick Preflight (Linux, macOS, and Windows)
+
+Verify server reachability, locality, installed models, live chat, streaming,
+and structured JSON output against your running Ollama server:
+
+```bash
+mix run examples/preflight.exs
+# or override model/host:
+OLLAMA_MODEL=qwen3:4b elixir examples/preflight.exs
+```
+
 ## Run everything
 
 ```bash
@@ -31,6 +42,7 @@ elixir examples/basic/chat.exs
 ## Example map
 
 ### Basic operations
+- [preflight.exs](preflight.exs) - Cross-platform server check, locality, live chat, streaming, and JSON schema smoke test
 - [chat.exs](basic/chat.exs) - Simple chat request
 - [completion.exs](basic/completion.exs) - Text completion
 - [list_models.exs](basic/list_models.exs) - List available models
@@ -89,7 +101,7 @@ Sample image: `assets/ollixir.png` (PNG/JPEG recommended for maximum compatibili
 - [hf_gguf_integration.exs](huggingface/hf_gguf_integration.exs) - **End-to-end demo**: discover GGUF files via `hf_hub`, auto-select quantization, pull from HuggingFace, and run inference (~0.1GB SmolLM2-135M)
 - [hf_live_test.exs](huggingface/hf_live_test.exs) - Pull and chat with HF models (downloads ~0.7GB Llama-3.2-1B)
 - Uses `Ollixir.HuggingFace` module for model discovery and auto-selection
-- **Requires `{:hf_hub, "~> 0.1.3"}`** - See [HuggingFace Integration Guide](../guides/huggingface.md#installation)
+- **Requires `{:hf_hub, "~> 0.3.1"}`** - See [HuggingFace Integration Guide](../guides/huggingface.md#installation)
 
 ### Advanced Patterns
 - [chat_logprobs.exs](advanced/chat_logprobs.exs) - Chat log probabilities

@@ -117,19 +117,20 @@ defmodule Ollixir.Tool do
 
   defp convert_if_function(tool) when is_map(tool) and not is_struct(tool) do
     with {:ok, tool} <- normalize_keys(tool, [:type, :function, :items]) do
-      case tool[:function] do
-        function when is_map(function) and not is_struct(function) ->
-          with {:ok, function} <- normalize_keys(function, [:name, :description, :parameters]) do
-            {:ok, Map.put(tool, :function, function)}
-          end
-
-        _ ->
-          {:ok, tool}
-      end
+      normalize_tool_function(tool)
     end
   end
 
   defp convert_if_function(other), do: {:error, {:invalid_tool, other}}
+
+  defp normalize_tool_function(%{function: function} = tool)
+       when is_map(function) and not is_struct(function) do
+    with {:ok, function} <- normalize_keys(function, [:name, :description, :parameters]) do
+      {:ok, Map.put(tool, :function, function)}
+    end
+  end
+
+  defp normalize_tool_function(tool), do: {:ok, tool}
 
   defp normalize_keys(map, keys) do
     Enum.reduce_while(keys, {:ok, map}, fn key, {:ok, acc} ->

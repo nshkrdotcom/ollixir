@@ -13,6 +13,19 @@ Download the installer for your platform:
 
 - https://ollama.com/download
 
+On Windows 11, you can also install via `winget`:
+
+```powershell
+winget install Ollama.Ollama
+```
+
+After starting Ollama, verify connectivity on either Linux/macOS or Windows with
+the cross-platform preflight script:
+
+```bash
+mix run examples/preflight.exs
+```
+
 ### Linux (quick install)
 
 ```bash
