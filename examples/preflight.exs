@@ -26,6 +26,32 @@ else
   Mix.install([ollixir_dep])
 end
 
+defmodule OllixirPreflight do
+  @moduledoc false
+
+  def fail!(stage, message) do
+    IO.puts(:stderr, "[FAIL] #{stage}: #{message}")
+    System.halt(1)
+  end
+
+  def format_error(%{__exception__: true} = error), do: Exception.message(error)
+  def format_error(other), do: inspect(other)
+
+  def chat(client, opts, think_opts) do
+    Ollixir.chat(client, opts ++ think_opts)
+  end
+
+  def chat_detect_think(client, opts) do
+    case Ollixir.chat(client, opts ++ [think: false]) do
+      {:error, %Ollixir.ResponseError{status: 400}} ->
+        {Ollixir.chat(client, opts), []}
+
+      result ->
+        {result, [think: false]}
+    end
+  end
+end
+
 host = System.get_env("OLLAMA_HOST") || "http://127.0.0.1:11434"
 client = Ollixir.init(host)
 
@@ -39,7 +65,7 @@ case Ollixir.version(client, response_format: :struct) do
 
   {:error, error} ->
     IO.puts(:stderr, """
-    Could not reach Ollama at #{host}: #{Exception.message(error)}
+    [FAIL] version: Could not reach Ollama at #{host}: #{OllixirPreflight.format_error(error)}
 
     Install & start Ollama:
       Linux / WSL : curl -fsSL https://ollama.com/install.sh | sh && ollama serve
@@ -50,44 +76,84 @@ case Ollixir.version(client, response_format: :struct) do
     System.halt(1)
 end
 
-{:ok, list} = Ollixir.list_models(client, response_format: :struct)
-models = Enum.map(list.models, & &1.name)
+models =
+  case Ollixir.list_models(client, response_format: :struct) do
+    {:ok, list} ->
+      Enum.map(list.models, & &1.name)
+
+    {:error, error} ->
+      OllixirPreflight.fail!("list_models", OllixirPreflight.format_error(error))
+  end
+
 IO.puts("Models   : #{length(models)} installed (#{Enum.join(Enum.take(models, 5), ", ")})")
 
 model = System.get_env("OLLAMA_MODEL") || List.first(models)
 
 if is_nil(model) do
-  IO.puts(:stderr, "No models installed yet. Pull one first, e.g.: ollama pull qwen3:4b")
-  System.halt(1)
+  OllixirPreflight.fail!(
+    "model_selection",
+    "No models installed yet. Pull one first, e.g.: ollama pull qwen3:4b"
+  )
 end
 
 IO.puts("\n== Live Chat (#{model}) ==")
 
-{:ok, chat_resp} =
-  Ollixir.chat(client,
+{chat_result, think_opts} =
+  OllixirPreflight.chat_detect_think(client,
     model: model,
     messages: [%{role: "user", content: "Reply with the single word OK."}],
-    options: [temperature: 0, num_predict: 16]
+    options: [temperature: 0, num_predict: 128]
   )
 
-IO.puts("Chat reply: #{String.trim(get_in(chat_resp, ["message", "content"]) || "")}")
+chat_reply =
+  case chat_result do
+    {:ok, chat_resp} ->
+      chat_resp |> get_in(["message", "content"]) |> to_string() |> String.trim()
+
+    {:error, error} ->
+      OllixirPreflight.fail!("chat", OllixirPreflight.format_error(error))
+  end
+
+if chat_reply == "" do
+  OllixirPreflight.fail!("chat", "Model returned empty chat content")
+end
+
+IO.puts("Chat reply: #{chat_reply}")
 
 IO.puts("\n== Live Streaming (#{model}) ==")
 
-{:ok, stream} =
-  Ollixir.chat(client,
-    model: model,
-    messages: [%{role: "user", content: "Count: 1, 2, 3."}],
-    stream: true,
-    options: [temperature: 0, num_predict: 24]
-  )
-
 streamed =
-  Enum.map_join(stream, fn chunk ->
-    get_in(chunk, ["message", "content"]) || ""
-  end)
+  case OllixirPreflight.chat(
+         client,
+         [
+           model: model,
+           messages: [%{role: "user", content: "Count: 1, 2, 3."}],
+           stream: true,
+           options: [temperature: 0, num_predict: 128]
+         ],
+         think_opts
+       ) do
+    {:ok, stream} ->
+      try do
+        stream
+        |> Enum.map_join(fn chunk ->
+          get_in(chunk, ["message", "content"]) || ""
+        end)
+        |> String.trim()
+      rescue
+        error ->
+          OllixirPreflight.fail!("stream", OllixirPreflight.format_error(error))
+      end
 
-IO.puts("Streamed  : #{String.trim(streamed)}")
+    {:error, error} ->
+      OllixirPreflight.fail!("stream", OllixirPreflight.format_error(error))
+  end
+
+if streamed == "" do
+  OllixirPreflight.fail!("stream", "Model returned empty streamed content")
+end
+
+IO.puts("Streamed  : #{streamed}")
 
 IO.puts("\n== Live Structured JSON Schema (#{model}) ==")
 
@@ -97,14 +163,43 @@ schema = %{
   "required" => ["status"]
 }
 
-{:ok, json_resp} =
-  Ollixir.chat(client,
-    model: model,
-    messages: [%{role: "user", content: "Return JSON with status set to ok."}],
-    format: schema,
-    options: [temperature: 0, num_predict: 32]
-  )
+raw_json =
+  case OllixirPreflight.chat(
+         client,
+         [
+           model: model,
+           messages: [%{role: "user", content: "Return JSON with status set to ok."}],
+           format: schema,
+           options: [temperature: 0, num_predict: 128]
+         ],
+         think_opts
+       ) do
+    {:ok, json_resp} ->
+      json_resp |> get_in(["message", "content"]) |> to_string() |> String.trim()
 
-raw_json = get_in(json_resp, ["message", "content"]) || ""
-IO.puts("JSON reply: #{String.trim(raw_json)}")
+    {:error, error} ->
+      OllixirPreflight.fail!("structured_json", OllixirPreflight.format_error(error))
+  end
+
+if raw_json == "" do
+  OllixirPreflight.fail!("structured_json", "Model returned empty structured JSON content")
+end
+
+case Jason.decode(raw_json) do
+  {:ok, %{"status" => "ok"}} ->
+    IO.puts("JSON reply: #{raw_json}")
+
+  {:ok, decoded} ->
+    OllixirPreflight.fail!(
+      "structured_json",
+      "Expected JSON object with \"status\" => \"ok\", got: #{inspect(decoded)}"
+    )
+
+  {:error, error} ->
+    OllixirPreflight.fail!(
+      "structured_json",
+      "Invalid JSON (#{OllixirPreflight.format_error(error)}): #{inspect(raw_json)}"
+    )
+end
+
 IO.puts("\nPreflight passed.")

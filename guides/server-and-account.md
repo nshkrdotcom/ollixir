@@ -7,8 +7,8 @@ client's Req configuration, authentication and reverse-proxy prefix.
 | Function | Method and route | Successful value |
 | --- | --- | --- |
 | `base_url/1` | Client inspection | Normalized base URL string or `nil` |
-| `local?/1` | Client / URL inspection | `true` for loopback (`localhost`, `127.0.0.0/8`, `::1`), else `false` |
-| `locality/1` | Client / URL inspection | `:local` or `:remote` |
+| `local?/1` | Configured endpoint inspection | `true` for loopback (`localhost`, `127.0.0.0/8`, `::1`), else `false` |
+| `locality/1` | Configured endpoint inspection | `:local` or `:remote` (configured HTTP destination only; does not detect forwarding proxies) |
 | `heartbeat/1` | `HEAD /` | `true` |
 | `version/1,2` | `GET /api/version` | Version map or struct |
 | `status/1,2` | `GET /api/status` | Cloud status map or struct |

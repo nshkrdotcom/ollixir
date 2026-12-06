@@ -266,8 +266,11 @@ defmodule Ollixir do
   end
 
   @doc """
-  Returns `true` if the client or URL targets a loopback address (`localhost`,
-  `127.0.0.0/8`, or `::1`), and `false` otherwise.
+  Returns `true` if the client or URL is configured to target a loopback HTTP
+  endpoint (`localhost`, `127.0.0.0/8`, or `::1`), and `false` otherwise.
+
+  This inspects the configured HTTP destination only; it does not verify
+  whether a local reverse proxy or tunnel forwards requests to a remote server.
 
   Fails closed (`false`) for invalid or unconfigured URLs.
 
