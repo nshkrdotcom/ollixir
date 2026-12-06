@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Live preflight covering server discovery, chat, streaming, and a checked JSON
+  schema reply. The example retries without the thinking option when the server
+  reports that the model does not support it.
+
 - Endpoint inspection and locality helpers: `Ollixir.base_url/1`,
   `Ollixir.local?/1`, and `Ollixir.locality/1` (recognizing loopback `localhost`,
   `127.0.0.0/8`, and `::1` and failing closed for invalid URLs).
@@ -18,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Target the Ollama v0.40.21 wire contract.
+- Clarify that locality classifies the configured HTTP endpoint, including
+  when a loopback endpoint is a forwarding proxy.
 - Updated dependencies to the latest Hex releases (`req ~> 0.7.5`,
   `plug ~> 1.20`, `nimble_options ~> 1.2`, `hf_hub ~> 0.3.1`, `bandit ~> 1.15`,
   `supertester ~> 0.6.0`, `ex_doc ~> 0.40.5`, `credo ~> 1.7.19`,
@@ -166,6 +172,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 40+ runnable example scripts
   - Cheatsheet for quick reference
 
+[0.2.1]: https://github.com/nshkrdotcom/ollixir/releases/tag/v0.2.1
 [0.2.0]: https://github.com/nshkrdotcom/ollixir/releases/tag/v0.2.0
 [0.1.1]: https://github.com/nshkrdotcom/ollixir/releases/tag/v0.1.1
 [0.1.0]: https://github.com/nshkrdotcom/ollixir/releases/tag/v0.1.0
