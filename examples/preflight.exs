@@ -43,12 +43,23 @@ defmodule OllixirPreflight do
 
   def chat_detect_think(client, opts) do
     case Ollixir.chat(client, opts ++ [think: false]) do
-      {:error, %Ollixir.ResponseError{status: 400}} ->
-        {Ollixir.chat(client, opts), []}
+      {:error, %Ollixir.ResponseError{status: 400} = error} ->
+        if think_unsupported_error?(error) do
+          {Ollixir.chat(client, opts), []}
+        else
+          {{:error, error}, [think: false]}
+        end
 
       result ->
         {result, [think: false]}
     end
+  end
+
+  defp think_unsupported_error?(error) do
+    error
+    |> Exception.message()
+    |> String.downcase()
+    |> String.contains?("think")
   end
 end
 
